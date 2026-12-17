@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>World Clicker – Country Wars</title>
+<meta name="claude:search" content="A realtime multiplayer clicker game on a world map. Players are placed in their own country automatically, click to raise its score, earn a temporary boost every 200 clicks, and follow a live leaderboard and event feed. Calm dark slate theme with teal accents, similar to a technical dashboard.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0e1419;--panel:#141c24;--line:#223040;--text:#d5dde6;--dim:#7d8c9b;--accent:#5fb3a8;--accent-d:#3f857c;--warm:#d9a95b;--land:#1c2a36;--land-h:#2a3d4d;--sea:#0b1015;
+ color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"IBM Plex Sans",system-ui,Segoe UI,sans-serif;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+.mono,#mine,#pc,#timer,#lb b{font-family:"IBM Plex Mono",ui-monospace,Consolas,monospace}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 18px;border-bottom:1px solid var(--line)}
+h1{font-size:1.05rem;margin:0;font-weight:600;letter-spacing:.2px}
+.status{display:flex;align-items:center;gap:8px;color:var(--dim);font-size:.8rem}
+.led{width:8px;height:8px;border-radius:50%;background:var(--accent)}
+.pill{background:transparent;border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:.8rem;color:var(--dim);cursor:pointer;font-family:inherit}
+.pill:hover{color:var(--text);border-color:var(--accent-d)}
+main{display:grid;grid-template-columns:minmax(0,1fr) 350px;gap:14px;padding:14px;max-width:1440px;margin:auto}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
+#mapbox{height:min(64vh,580px);background:var(--sea);border-radius:10px;border:1px solid var(--line);overflow:hidden}
+#mapbox svg{width:100%;height:100%}
+.jvm-tooltip,.jvm-zoom-btn{display:none!important}
+#side{display:flex;flex-direction:column;gap:14px}
+#me{display:flex;align-items:center;justify-content:space-between;font-weight:500;margin-bottom:12px}
+#me img,#lb img{width:22px;height:auto;border-radius:2px;vertical-align:middle;margin-inline-end:8px}
+#mine{font-size:1.15rem;color:var(--accent)}
+#tap{width:100%;height:132px;border:1px solid var(--accent-d);border-radius:12px;background:linear-gradient(180deg,#2c5a56,#244a47);color:#e6f4f1;font-family:inherit;font-size:1.15rem;font-weight:600;cursor:pointer;transition:transform .06s,background .3s,box-shadow .3s}
+#tap:hover{background:linear-gradient(180deg,#32665f,#28524e)}
+#tap:active{transform:scale(.985)}
+#tap:disabled{opacity:.45;cursor:wait}
+#tap.boost{border-color:var(--warm);background:linear-gradient(180deg,#6b5a35,#53452a);box-shadow:0 0 26px rgba(217,169,91,.28)}
+.bar{height:8px;background:#0b1015;border-radius:99px;overflow:hidden;border:1px solid var(--line)}
+.bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .1s}
+.bar.b i{background:var(--warm)}
+.row{display:flex;justify-content:space-between;font-size:.8rem;color:var(--dim);margin:8px 0}
+#timer{color:var(--warm)}
+.tabs{display:flex;gap:6px;margin-bottom:10px}
+.tabs button{flex:1;font-family:inherit;font-size:.76rem;padding:7px;border-radius:7px;border:1px solid var(--line);background:transparent;color:var(--dim);cursor:pointer}
+.tabs button.on{background:#1b2a35;color:var(--text);border-color:var(--accent-d)}
+#lb{list-style:none;margin:0;padding:0;max-height:260px;overflow:auto}
+#lb li{display:grid;grid-template-columns:22px 30px 1fr auto;gap:6px;align-items:center;padding:6px 4px;border-bottom:1px solid var(--line);font-size:.85rem}
+#lb li.mine{background:rgba(95,179,168,.1);border-radius:6px}
+#lb small{color:var(--dim)}
+#lb li>b:first-child{color:var(--dim);font-weight:500}
+#feed{list-style:none;margin:0;padding:0;font-size:.8rem;color:var(--dim);min-height:96px}
+#feed li{padding:4px 0;border-bottom:1px dashed #1b2733}
+.float{position:fixed;pointer-events:none;font-family:"IBM Plex Mono",monospace;font-weight:600;color:var(--accent);z-index:50;animation:up .8s ease-out forwards}
+.dot{position:fixed;pointer-events:none;width:5px;height:5px;border-radius:50%;z-index:50;animation:pop .6s ease-out forwards}
+@keyframes up{to{transform:translateY(-60px);opacity:0}}
+@keyframes pop{to{transform:translate(var(--dx),var(--dy));opacity:0}}
+#dlg{position:fixed;inset:0;background:rgba(8,12,16,.92);display:flex;align-items:center;justify-content:center;z-index:100;padding:16px}
+#dlg .card{width:min(400px,100%);text-align:center;display:flex;flex-direction:column;gap:12px}
+#dlg small{color:var(--dim)}
+.go{background:var(--accent-d);color:#e6f4f1;border:0;border-radius:8px;padding:10px;font-family:inherit;font-weight:600;cursor:pointer}
+@media(max-width:900px){main{grid-template-columns:1fr}#mapbox{height:34vh}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1>World Clicker · Country Wars</h1>
+  <div class="status"><span class="led"></span><span id="mode">Connecting…</span> <button class="pill" id="snd">Sound on</button></div>
+</header>
+<main>
+  <div id="mapbox"></div>
+  <div id="side">
+    <div class="card">
+      <div id="me"><span id="mn">Locating…</span><span id="mine">0</span></div>
+      <button id="tap" disabled>Click to support your country</button>
+      <div class="row"><span>Next boost</span><span id="pc">0 / 200</span></div>
+      <div class="bar" id="pbar"><i></i></div>
+      <div class="row"><span>Boost: +50% for 15 s</span><span id="timer"></span></div>
+    </div>
+    <div class="card">
+      <div class="tabs"><button id="t1" class="on">Total score</button><button id="t2">Avg per player</button></div>
+      <ol id="lb"></ol>
+    </div>
+    <div class="card"><ul id="feed"></ul></div>
+  </div>
+</main>
+<div id="dlg"><div class="card">
+  <div id="sug">Detecting your country…</div>
+  <small id="sub">Your country is assigned automatically.</small>
+  <button class="go" id="retry" style="display:none">Try again</button>
+</div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/jsvectormap@1.5.3/dist/js/jsvectormap.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jsvectormap@1.5.3/dist/maps/world.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.0/dist/umd/supabase.js"></script>
+<script>
+/* ===== Config ===== */
+const SUPABASE_URL = "";   // your Supabase project URL
+const SUPABASE_KEY = "";   // your anon key
+const CPS_CAP = 12, GOAL = 200, BOOST_MS = 15000, BOOST_MULT = 1.5, FLUSH_MS = 1500;
+
+const $ = id => document.getElementById(id);
+const dn = new Intl.DisplayNames(['en'], {type:'region'});
+const cname = c => { try { return dn.of(c) } catch { return c } };
+const fmt = n => Math.floor(n).toLocaleString('en-US');
+const flag = c => `<img src="https://flagcdn.com/w40/${c.toLowerCase()}.png" alt="${c}" onerror="this.outerHTML='<span>${String.fromCodePoint(...[...c].map(x=>127397+x.charCodeAt()))}</span>'">`;
+const flagTxt = c => cname(c);
+const W = jsVectorMap.maps.world, codes = Object.keys((W.content || W).paths).filter(c => c !== 'AQ');
+
+let me = null, scores = {}, players = {}, mode = 'total', muted = false;
+let progress = 0, boostEnd = 0, pending = 0, clicks = [], sb = null, ch = null, lastRank = {}, lastNote = {};
+
+/* ===== Map ===== */
+const map = new jsVectorMap({
+  selector: '#mapbox', map: 'world', zoomButtons: false, zoomOnScroll: false, showTooltip: false,
+  regionStyle: {initial:{fill:'#1c2a36', stroke:'#0e1419', 'stroke-width':.4}, hover:{fill:'#2a3d4d'}, selected:{fill:'#d9a95b'}},
+  series: {regions:[{attribute:'fill', values:{}}]}
+});
+function paintMap(){
+  const max = Math.max(1, ...Object.values(scores));
+  const vals = {};
+  for (const c in scores) if (scores[c] > 0) vals[c] = `hsl(174,${30 + 25*Math.sqrt(scores[c]/max)}%,${20 + 34*Math.sqrt(scores[c]/max)}%)`;
+  map.series.regions[0].setValues(vals);
+}
+
+/* ===== Sound ===== */
+let ac;
+function beep(f, d=.05){
+  if (muted) return;
+  try { ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+    const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = f; o.type = 'sine'; g.gain.value = .035;
+    o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + d); } catch {}
+}
+$('snd').onclick = () => { muted = !muted; $('snd').textContent = muted ? 'Sound off' : 'Sound on'; };
+
+/* ===== Game ===== */
+const boosted = () => Date.now() < boostEnd;
+function feed(h){ const li = document.createElement('li'); li.innerHTML = h; $('feed').prepend(li); while ($('feed').children.length > 6) $('feed').lastChild.remove(); }
+const addScore = (c, d) => scores[c] = (scores[c] || 0) + d;
+
+function lockCountry(c){
+  me = c; $('mn').innerHTML = flag(c) + cname(c); $('tap').disabled = false;
+  map.clearSelectedRegions(); map.setSelectedRegions(c);
+  if (ch) ch.track({country: c});
+  render();
+}
+function click(ev){
+  if (!me) return;
+  const now = Date.now();
+  clicks = clicks.filter(t => now - t < 1000);
+  if (clicks.length >= CPS_CAP) return;
+  clicks.push(now);
+  const v = boosted() ? BOOST_MULT : 1;
+  addScore(me, v); pending += v; progress++;
+  if (progress >= GOAL){
+    progress = 0; boostEnd = Date.now() + BOOST_MS;
+    feed(`${flag(me)}${cname(me)} activated a boost`);
+    beep(660, .2); if (ch) ch.send({type:'broadcast', event:'boost', payload:{c:me}});
+  } else beep(boosted() ? 560 : 420);
+  fx(ev, v); ui();
+}
+function fx(ev, v){
+  const r = $('tap').getBoundingClientRect();
+  const x = ev && ev.clientX ? ev.clientX : r.left + r.width/2, y = ev && ev.clientY ? ev.clientY : r.top + 20;
+  const f = document.createElement('div'); f.className = 'float'; f.textContent = '+' + v;
+  f.style.left = x + 'px'; f.style.top = y + 'px'; document.body.appendChild(f); setTimeout(() => f.remove(), 800);
+  for (let i = 0; i < 3; i++){
+    const d = document.createElement('div'); d.className = 'dot';
+    d.style.background = boosted() ? '#d9a95b' : '#5fb3a8'; d.style.left = x + 'px'; d.style.top = y + 'px';
+    d.style.setProperty('--dx', (Math.random()*60 - 30) + 'px'); d.style.setProperty('--dy', (Math.random()*-50) + 'px');
+    document.body.appendChild(d); setTimeout(() => d.remove(), 600);
+  }
+}
+function ui(){
+  $('pc').textContent = `${progress} / ${GOAL}`;
+  $('pbar').firstElementChild.style.width = (progress/GOAL*100) + '%';
+  const b = boosted();
+  $('tap').classList.toggle('boost', b); $('pbar').classList.toggle('b', b);
+  $('timer').textContent = b ? ((boostEnd - Date.now())/1000).toFixed(1) + ' s' : '';
+  $('mine').textContent = fmt(scores[me] || 0);
+}
+$('tap').addEventListener('pointerdown', e => { e.preventDefault(); click(e); });
+addEventListener('keydown', e => { if (e.code === 'Space' && me){ e.preventDefault(); if (!e.repeat) click(); } });
+setInterval(ui, 100);
+
+/* ===== Leaderboard ===== */
+$('t1').onclick = () => { mode = 'total'; $('t1').classList.add('on'); $('t2').classList.remove('on'); render(); };
+$('t2').onclick = () => { mode = 'avg'; $('t2').classList.add('on'); $('t1').classList.remove('on'); render(); };
+function render(){
+  const val = c => mode === 'avg' ? scores[c] / Math.max(1, players[c] || 1) : scores[c];
+  const list = Object.keys(scores).filter(c => scores[c] > 0).sort((a,b) => val(b) - val(a));
+  $('lb').innerHTML = list.slice(0, 12).map((c, i) =>
+    `<li class="${c === me ? 'mine' : ''}"><b>${i+1}</b><span>${flag(c)}</span><span>${cname(c)} <small>· ${players[c] || 1} online</small></span><b>${fmt(val(c))}</b></li>`).join('');
+  list.slice(0, 10).forEach((c, i) => {
+    if (lastRank[c] !== undefined && i < lastRank[c] && Date.now() - (lastNote[c] || 0) > 20000){
+      feed(`${flag(c)}${cname(c)} moves up to #${i+1}`); lastNote[c] = Date.now();
+    }
+    lastRank[c] = i;
+  });
+  paintMap();
+}
+setInterval(() => { if (me) render(); }, 1000);
+
+/* ===== Networking ===== */
+async function flush(){
+  const d = Math.floor(pending); if (d < 1 || !me) return;
+  pending -= d;
+  if (sb) { const {error} = await sb.rpc('add_score', {c: me, d}); if (error) pending += d; }
+}
+setInterval(flush, FLUSH_MS);
+
+async function connect(){
+  if (SUPABASE_URL && SUPABASE_KEY && window.supabase){
+    sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    const {data} = await sb.from('countries').select('code,score');
+    (data || []).forEach(r => scores[r.code] = Number(r.score));
+    sb.channel('db').on('postgres_changes', {event:'*', schema:'public', table:'countries'}, p => {
+      const r = p.new; if (r) scores[r.code] = r.code === me ? Math.max(scores[r.code] || 0, Number(r.score)) : Number(r.score);
+    }).subscribe();
+    ch = sb.channel('room', {config:{presence:{key:'p' + Math.random().toString(36).slice(2)}}});
+    ch.on('presence', {event:'sync'}, () => {
+      players = {}; Object.values(ch.presenceState()).flat().forEach(p => { if (p.country) players[p.country] = (players[p.country] || 0) + 1; });
+    }).on('broadcast', {event:'boost'}, ({payload}) => {
+      if (payload.c !== me) feed(`Players from ${flag(payload.c)}${cname(payload.c)} activated a boost`);
+    }).subscribe(s => { if (s === 'SUBSCRIBED' && me) ch.track({country: me}); });
+    $('mode').textContent = 'Live multiplayer';
+  } else {
+    $('mode').textContent = 'Demo mode (simulated players)';
+    const bots = ['US','CN','IN','BR','RU','DE','FR','GB','JP','EG','SA','OM','AE','TR','MA','DZ','NG','MX','ID','KR','IT','ES','CA','AU','PK','IQ','JO','KW','QA','ZA'];
+    bots.forEach(c => { players[c] = 2 + Math.floor(Math.random()*30); scores[c] = Math.floor(Math.random()*600); });
+    setInterval(() => {
+      const c = bots[Math.floor(Math.random()*bots.length)];
+      addScore(c, Math.floor(players[c] * (1 + Math.random()*4)));
+      if (Math.random() < .05) feed(`Players from ${flag(c)}${cname(c)} activated a boost`);
+      if (Math.random() < .1) players[c] = Math.max(1, players[c] + (Math.random() < .5 ? -1 : 1));
+    }, 600);
+  }
+}
+
+/* ===== Automatic country detection (several sources raced in parallel) ===== */
+const getJSON = async (url, pick) => {
+  const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 4000);
+  try { const r = await fetch(url, {signal: ctl.signal, cache: 'no-store'}); return pick(r.headers.get('content-type')?.includes('json') ? await r.json() : await r.text()); }
+  finally { clearTimeout(t); }
+};
+const ok = c => { c = (c || '').toUpperCase(); if (!codes.includes(c)) throw 0; return c; };
+const SOURCES = [
+  () => getJSON('https://www.cloudflare.com/cdn-cgi/trace', t => ok((t.match(/loc=(\w\w)/) || [])[1])),
+  () => getJSON('https://api.country.is/', j => ok(j.country)),
+  () => getJSON('https://ipwho.is/', j => ok(j.country_code)),
+  () => getJSON('https://ipapi.co/json/', j => ok(j.country_code)),
+  () => getJSON('https://get.geojs.io/v1/ip/country.json', j => ok(j.country))
+];
+const TZ = {'Asia/Muscat':'OM','Asia/Riyadh':'SA','Asia/Dubai':'AE','Asia/Qatar':'QA','Asia/Kuwait':'KW','Asia/Bahrain':'BH','Asia/Baghdad':'IQ','Asia/Amman':'JO','Asia/Beirut':'LB','Asia/Damascus':'SY','Africa/Cairo':'EG','Africa/Casablanca':'MA','Africa/Algiers':'DZ','Africa/Tunis':'TN','Africa/Tripoli':'LY','Africa/Khartoum':'SD','Asia/Aden':'YE','Europe/Istanbul':'TR','Asia/Tehran':'IR','Asia/Karachi':'PK','Asia/Kolkata':'IN','Asia/Calcutta':'IN','Asia/Dhaka':'BD','Asia/Shanghai':'CN','Asia/Tokyo':'JP','Asia/Seoul':'KR','Asia/Jakarta':'ID','Asia/Manila':'PH','Asia/Singapore':'SG','Europe/London':'GB','Europe/Paris':'FR','Europe/Berlin':'DE','Europe/Madrid':'ES','Europe/Rome':'IT','Europe/Moscow':'RU','America/New_York':'US','America/Chicago':'US','America/Denver':'US','America/Los_Angeles':'US','America/Toronto':'CA','America/Mexico_City':'MX','America/Sao_Paulo':'BR','America/Argentina/Buenos_Aires':'AR','Africa/Lagos':'NG','Africa/Johannesburg':'ZA','Africa/Nairobi':'KE','Australia/Sydney':'AU'};
+async function detect(){
+  try { return await Promise.any(SOURCES.map(f => f())); } catch {}
+  const tz = TZ[Intl.DateTimeFormat().resolvedOptions().timeZone]; if (tz) return tz;
+  for (const l of (navigator.languages || [navigator.language || ''])){
+    const r = (l.split('-')[1] || '').toUpperCase(); if (codes.includes(r)) return r;
+  }
+  return null;
+}
+async function start(){
+  $('retry').style.display = 'none'; $('sug').textContent = 'Detecting your country…';
+  const c = await detect();
+  if (!c){ $('sug').textContent = 'Could not detect your country.'; $('sub').textContent = 'Check your connection and try again.'; $('retry').style.display = 'block'; return; }
+  $('sug').innerHTML = `<span style="font-size:1.3rem">${flag(c)}${cname(c)}</span>`; $('sub').textContent = 'You are playing for this country.';
+  lockCountry(c); setTimeout(() => $('dlg').style.display = 'none', 1100);
+}
+$('retry').onclick = start;
+(async () => { await connect(); start(); })();
+</script>
+</body>
+</html>
